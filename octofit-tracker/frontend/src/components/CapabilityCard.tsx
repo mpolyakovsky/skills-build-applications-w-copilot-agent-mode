@@ -1,26 +1,24 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { getJson } from '../api/client.js';
 
 type Props<T> = {
   title: string;
   description: string;
-  endpoint: string;
-  collectionKey: string;
+  load: () => Promise<T[]>;
   emptyText: string;
-  renderItem: (item: T, index: number) => ReactNode;
+  renderItem: (item: T) => ReactNode;
 };
 
-export function CapabilityCard<T>({ title, description, endpoint, collectionKey, emptyText, renderItem }: Props<T>) {
+// `load` must be a stable reference (define it at module level).
+export function CapabilityCard<T>({ title, description, load, emptyText, renderItem }: Props<T>) {
   const [items, setItems] = useState<T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    getJson<Record<string, unknown>>(endpoint)
-      .then((response) => {
-        const collection = response[collectionKey];
-        if (!Array.isArray(collection)) throw new Error('Unexpected API response');
-        if (active) setItems(collection);
+    load()
+      .then((result) => {
+        if (!Array.isArray(result)) throw new Error('Unexpected API response');
+        if (active) setItems(result);
       })
       .catch((requestError: unknown) => {
         if (active) {
@@ -32,7 +30,7 @@ export function CapabilityCard<T>({ title, description, endpoint, collectionKey,
     return () => {
       active = false;
     };
-  }, [collectionKey, endpoint, title]);
+  }, [load, title]);
 
   return (
     <section className="card h-100">
@@ -47,7 +45,7 @@ export function CapabilityCard<T>({ title, description, endpoint, collectionKey,
           <p>{emptyText}</p>
         ) : (
           <ul>
-            {items.map((item, index) => <li key={index}>{renderItem(item, index)}</li>)}
+            {items.map((item, index) => <li key={index}>{renderItem(item)}</li>)}
           </ul>
         )}
       </div>
