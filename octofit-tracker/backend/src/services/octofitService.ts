@@ -1,5 +1,7 @@
 import { Activity, Team, User, Workout } from '../models/index.js';
 
+const objectIdPattern = /^[a-f\d]{24}$/i;
+
 function badRequest(message: string) {
   return Object.assign(new Error(message), { status: 400 });
 }
@@ -18,7 +20,6 @@ export async function createActivity(input: unknown) {
   }
 
   const { userId, teamId, type, minutes } = input;
-  const objectIdPattern = /^[a-f\d]{24}$/i;
   if (
     typeof userId !== 'string' || !objectIdPattern.test(userId) ||
     typeof teamId !== 'string' || !objectIdPattern.test(teamId) ||
@@ -50,8 +51,35 @@ export async function listTeams() {
   return Team.find().lean();
 }
 
-export async function createTeam(_input: unknown) {
-  throw Object.assign(new Error('Team validation is not implemented yet'), { status: 501 });
+export async function createTeam(input: unknown) {
+  if (!isRecord(input)) {
+    throw badRequest('Team data is required');
+  }
+
+  const { name, mascot } = input;
+  const members = input.members ?? [];
+  if (
+    typeof name !== 'string' || name.trim().length === 0 ||
+    typeof mascot !== 'string' || mascot.trim().length === 0 ||
+    !Array.isArray(members) ||
+    !members.every((member): member is string => typeof member === 'string' && objectIdPattern.test(member))
+  ) {
+    throw badRequest('Team requires a name, mascot, and valid member IDs');
+  }
+
+  const memberIds = [...new Set(members)];
+  if (memberIds.length > 0) {
+    const existingMembers = await User.countDocuments({ _id: { $in: memberIds } });
+    if (existingMembers !== memberIds.length) {
+      throw badRequest('All team members must exist');
+    }
+  }
+
+  return Team.create({
+    name: name.trim(),
+    mascot: mascot.trim(),
+    members: memberIds,
+  });
 }
 
 export async function getLeaderboard() {
