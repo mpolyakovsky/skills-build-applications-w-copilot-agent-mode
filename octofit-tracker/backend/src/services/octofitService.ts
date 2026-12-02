@@ -109,8 +109,47 @@ export async function getLeaderboard() {
   }));
 }
 
-export async function suggestWorkouts(_userEmail: string) {
-  return Workout.find().limit(1).lean();
+export async function suggestWorkouts(userEmail: string) {
+  const user = await User.findOne({ email: userEmail.trim().toLowerCase() }).lean();
+  if (!user) {
+    throw Object.assign(new Error('User not found'), { status: 404 });
+  }
+
+  const [activities, workouts] = await Promise.all([
+    Activity.find({ user: user._id }).sort({ occurredAt: -1 }).lean(),
+    Workout.find().lean(),
+  ]);
+  const focusForActivity = (type: string) => {
+    const normalized = type.trim().toLowerCase();
+    if (['run', 'running', 'cycle', 'cycling', 'bike', 'biking', 'swim', 'swimming', 'cardio', 'endurance'].includes(normalized)) {
+      return 'endurance';
+    }
+    if (['strength', 'weights', 'weightlifting', 'resistance'].includes(normalized)) {
+      return 'strength';
+    }
+    return normalized;
+  };
+  const activityFocusCounts = new Map<string, number>();
+  for (const activity of activities) {
+    const focus = focusForActivity(activity.type);
+    activityFocusCounts.set(focus, (activityFocusCounts.get(focus) ?? 0) + 1);
+  }
+  const goalFocus = user.fitnessGoal.trim().toLowerCase();
+
+  return workouts
+    .map((workout) => {
+      const focus = workout.focus.trim().toLowerCase();
+      const activityCount = activityFocusCounts.get(focus) ?? 0;
+      return {
+        ...workout,
+        reason: activityCount > 0
+          ? `Recommended based on your ${activities.find((activity) => focusForActivity(activity.type) === focus)?.type} activity.`
+          : `Recommended for your ${user.fitnessGoal} fitness goal.`,
+        score: activityCount * 2 + Number(focus === goalFocus),
+      };
+    })
+    .sort((first, second) => second.score - first.score || first.title.localeCompare(second.title))
+    .map(({ score: _score, ...suggestion }) => suggestion);
 }
 
 export { User };
