@@ -36,7 +36,7 @@ Record your plan here before editing code.
 - Activity tracking approach: Validate the activity type, positive minutes, and well-formed existing user and team IDs before saving. Calculate points from minutes, record the occurrence date, and return the stored fields when creating or listing activities.
 - Team management approach: Validate the team name, mascot, and member IDs, default members to an empty array, and retain the submitted team details and members in create and list responses.
 - Leaderboard approach: Sum activity points by team, sort totals highest first with a deterministic tie order, and return team names, totals, and 1-based ranks.
-- Workout suggestions approach: Look up the user by email, consider their fitness goal and recent activities, and rank matching workout focuses first with an explanatory reason. Return a 4xx for an unknown user.
+- Workout suggestions approach: Look up the user by email, consider their fitness goal and 10 most recent activities, and rank matching workout focuses first with an explanatory reason. Return a 4xx for an unknown user.
 
 ## Test plan
 

@@ -67,7 +67,7 @@ export async function createTeam(input: unknown) {
     throw badRequest('Team requires a name, mascot, and valid member IDs');
   }
 
-  const memberIds = [...new Set(members)];
+  const memberIds = [...new Set(members.map((member) => member.toLowerCase()))];
   if (memberIds.length > 0) {
     const existingMembers = await User.countDocuments({ _id: { $in: memberIds } });
     if (existingMembers !== memberIds.length) {
@@ -116,7 +116,7 @@ export async function suggestWorkouts(userEmail: string) {
   }
 
   const [activities, workouts] = await Promise.all([
-    Activity.find({ user: user._id }).sort({ occurredAt: -1 }).lean(),
+    Activity.find({ user: user._id }).sort({ occurredAt: -1, _id: -1 }).limit(10).lean(),
     Workout.find().lean(),
   ]);
   const focusForActivity = (type: string) => {
@@ -144,7 +144,9 @@ export async function suggestWorkouts(userEmail: string) {
         ...workout,
         reason: activityCount > 0
           ? `Recommended based on your ${activities.find((activity) => focusForActivity(activity.type) === focus)?.type} activity.`
-          : `Recommended for your ${user.fitnessGoal} fitness goal.`,
+          : focus === goalFocus
+            ? `Recommended for your ${user.fitnessGoal} fitness goal.`
+            : 'Explore this workout for variety.',
         score: activityCount * 2 + Number(focus === goalFocus),
       };
     })
